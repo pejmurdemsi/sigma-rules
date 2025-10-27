@@ -1,0 +1,18 @@
+title: Multiple Failed SSH Login Attempts
+id: 7d21c001-9876-4cba-a111-112233445566
+description: Detects repeated failed SSH logins that may indicate a brute-force attack
+status: stable
+author: Mehmet Bekki
+logsource:
+  product: linux
+  service: auth
+detection:
+  failed:
+    message|contains: 'Failed password for'
+  condition: failed
+fields:
+  - message
+  - host
+falsepositives:
+  - User typing errors
+level: medium
