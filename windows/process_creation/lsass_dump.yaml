@@ -1,0 +1,66 @@
+title: LSASS Memory Dumping / Credential Access via lsass.exe
+id: a1f3d6b2-9c7e-4b2a-b1f2-0d9e3c4f7a99
+status: stable
+author: Mehmet Bekki
+date: 2025-11-06
+description: Detect attempts to access or dump LSASS memory. Uses Sysmon ProcessAccess (EventID 10), Sysmon FileCreate (EventID 11) for *.dmp with lsass in the name, and suspicious process creation/commandlines (procdump, mimikatz, sekurlsa, comsvcs usage). Tune by whitelisting legitimate backup/management tools.
+references:
+  - https://github.com/Neo23x0/sigma
+  - https://docs.microsoft.com/sysinternals
+tags:
+  - attack.credential_access
+  - attack.persistence
+  - platform.windows
+logsource:
+  product: windows
+  service: sysmon
+detection:
+  selection_process_access:
+    EventID: 10
+    TargetImage|endswith: 'lsass.exe'
+  selection_dmp_created:
+    EventID: 11
+    TargetFilename|contains:
+      - 'lsass'
+      - '.dmp'
+  selection_process_create:
+    EventID: 1
+    CommandLine|contains:
+      - '-ma'
+      - 'procdump'
+      - 'mimikatz'
+      - 'sekurlsa'
+      - 'sekurlsa::logonpasswords'
+      - 'proc_dump'
+      - 'dumpprocess'
+  suspicious_process_images:
+    Image|contains:
+      - 'procdump.exe'
+      - 'procdump64.exe'
+      - 'mimikatz.exe'
+      - 'comsvcs.dll'
+  combined_create_suspicious:
+    EventID: 1
+    CommandLine|contains:
+      - '-ma'
+      - 'procdump'
+      - 'mimikatz'
+      - 'sekurlsa'
+    Image|contains:
+      - 'procdump.exe'
+      - 'procdump64.exe'
+      - 'mimikatz.exe'
+  condition: selection_process_access or selection_dmp_created or combined_create_suspicious
+fields:
+  - Image
+  - ProcessId
+  - TargetImage
+  - TargetFilename
+  - CommandLine
+  - User
+  - Computer
+level: high
+falsepositives:
+  - legitimate backup, diagnostics or forensic tools run by administrators (e.g., authorized procdump runs)
+  - endpoint protection or management agents that legitimately access LSASS for diagnostics
+falsepositives_note: Whitelist known management/backup tools (by Image path, signer or user). Correlate SubjectUserName/Session/Process parentage before escalating.
